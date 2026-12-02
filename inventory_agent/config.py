@@ -16,3 +16,20 @@ OVERDUE_ASSUMED_EXTRA_DAYS = 14
 # Financial impact (USD) that sets a recommendation's priority.
 HIGH_PRIORITY_IMPACT = 2500
 MEDIUM_PRIORITY_IMPACT = 1000
+
+# ---- Desktop app -------------------------------------------------------------
+
+# How often the background agent checks inventory on its own.
+CHECK_INTERVAL_MINUTES = 60
+
+# Local address of the dashboard (only reachable from this Mac).
+APP_HOST = "127.0.0.1"
+APP_PORT = 8765
+
+# After a person approves or rejects a recommendation, the agent doesn't raise
+# the same kind of risk for that SKU again for this many days. A person's
+# decision stands; the agent doesn't keep asking.
+DECISION_COOLDOWN_DAYS = 7
+
+# After a vendor follow-up is sent, wait this many days before another.
+FOLLOW_UP_COOLDOWN_DAYS = 3

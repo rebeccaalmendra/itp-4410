@@ -37,7 +37,12 @@ class Executor:
         self.purchase_orders = {po.po_number: copy(po) for po in raw.purchase_orders}
         self.escalations: list[dict] = []
         self.holds: list[dict] = []
-        self._next_po = 2001
+        # New POs are numbered from PO-2001 up, continuing after any already created.
+        created = [
+            int(n.split("-")[1]) for n in self.purchase_orders
+            if n.split("-")[-1].isdigit() and int(n.split("-")[1]) >= 2001
+        ]
+        self._next_po = max(created, default=2000) + 1
 
     # ---- public -------------------------------------------------------------
 

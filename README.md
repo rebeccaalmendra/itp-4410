@@ -200,9 +200,29 @@ flowchart LR
 
 ---
 
-## Running the Prototype
+## The Inventory Agent App
 
-The prototype in `inventory_agent/` runs the whole future-state process on made-up sample data. It needs Python 3.10 or newer and nothing else.
+Double-click **Inventory Agent** in your Applications folder. The app opens a live dashboard in its own window, and the agent runs for as long as that window is open:
+
+- It checks inventory as soon as it opens, then every hour (`CHECK_INTERVAL_MINUTES` in `inventory_agent/config.py`). **Check now** runs a check on demand.
+- When it finds something that needs a decision, it brings its window to the front, shows a Mac notification, and opens an **approval popup**. The popup only offers Approve or Reject: it can't be closed or skipped. Rejecting needs a reason, and a new quantity makes the agent replan and ask again.
+- An approved action runs straight away: vendor terms check, vendor contact, then the PO change. Problems go to **Escalated to a person** until someone clicks **Mark resolved**.
+- The dashboard shows current conditions live: what's waiting for a decision, escalations, an activity feed with every decision and vendor message, inventory health, data-validation results and purchase orders.
+- The agent remembers everything between checks and restarts (in `state/`), so it never asks twice about something a person already decided.
+- **••• → Reset demo data** starts the demo over. Closing the window stops the agent.
+
+To build or rebuild the app (for example after moving the project folder):
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+```bash
+python3 scripts/make_mac_app.py
+```
+
+## Running the Prototype from the Command Line
+
+The same agent can also run once from the command line. This needs Python 3.10 or newer and nothing else.
 
 From the project folder:
 
@@ -254,6 +274,8 @@ Other ways to run it:
 | File | Description |
 |---|---|
 | `inventory_agent/` | The prototype agent, with one module per architecture layer |
+| `inventory_agent/app.py`, `engine.py`, `web/` | The Mac app: always-on agent, local dashboard server and dashboard page |
+| `scripts/make_mac_app.py` | Builds the double-click Inventory Agent app |
 | `data/sample/` | Made-up Shopify, NetSuite, Sage and vendor data, plus a demo decisions file |
 | `tests/` | Tests for the metrics engine and the guardrails |
 | [`docs/future-process-map.pdf`](docs/future-process-map.pdf) | Future-state map with agent and human actions, tagged Read / Control / Do / Judge |

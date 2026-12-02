@@ -3,10 +3,12 @@ thresholds, then classify, prioritize and recommend an action for each risk.
 
 Risk types and their actions:
 - Stockout (inventory position <= reorder point): create a PO to refill to max.
-- Excess (inventory position > max inventory): reduce or cancel an open PO, or,
-  with no open PO, hold reorders and flag the SKU for markdown review.
-- Vendor delay (open PO overdue, or arriving after the SKU runs out): draft a
-  vendor follow-up and estimate the stockout impact.
+- Excess (inventory position over max inventory by at least one case pack):
+  reduce or cancel an open PO, or, with no open PO, hold reorders and flag the
+  SKU for markdown review.
+- Vendor delay (open PO overdue, or promised later than the agreed lead time and
+  arriving after the SKU runs out): draft a vendor follow-up and estimate the
+  stockout impact.
 """
 
 from __future__ import annotations
@@ -89,7 +91,10 @@ def assess_sku(
             as_of + timedelta(days=config.OVERDUE_ASSUMED_EXTRA_DAYS) if overdue else po.expected_date
         )
         days_to_arrival = (arrival - as_of).days
-        if overdue or days_to_arrival > m.days_until_stockout:
+        # Late = overdue, or promised later than the agreed lead time in a way that
+        # leaves the SKU out of stock. A PO arriving on its normal lead time is not a delay.
+        promised_late = po.expected_date > po.order_date + timedelta(days=p.params.lead_time_days)
+        if overdue or (promised_late and days_to_arrival > m.days_until_stockout):
             gap = days_to_arrival - m.days_until_stockout
             impact = metrics.lost_revenue(m.daily, gap, p.price)
             when = (
@@ -156,8 +161,9 @@ def assess_sku(
         )
 
     # Excess: inventory position above the maximum.
+    # Being over the maximum by less than one case pack is just rounding, not excess.
     excess = metrics.excess_units(m.position, p.params.max_inventory)
-    if excess > 0:
+    if excess >= p.params.case_pack:
         trend = f"; sales trend {m.trend:.0%} of the prior 4 weeks" if m.trend is not None else ""
         latest_po = max(p.open_pos, key=lambda po: po.expected_date, default=None)
         cut = (
@@ -222,7 +228,12 @@ def detect_risks(
     vendor_terms: dict[str, VendorTerms],
     as_of: date,
     log: DecisionLog,
+    assign_ids: bool = True,
 ) -> tuple[list[Recommendation], dict[str, SkuMetrics]]:
+    """Find risks for every validated SKU, sorted by financial impact.
+
+    With assign_ids=False the caller numbers and logs the recommendations
+    (the app does this so numbers stay unique across checks)."""
     all_metrics: dict[str, SkuMetrics] = {}
     recs: list[Recommendation] = []
     for sku, p in positions.items():
@@ -235,6 +246,8 @@ def detect_risks(
 
     # Step 7: prioritize by financial impact, largest first.
     recs.sort(key=lambda r: r.financial_impact, reverse=True)
+    if not assign_ids:
+        return recs, all_metrics
     for i, r in enumerate(recs, start=1):
         r.rec_id = f"REC-{i:02d}"
         log.record(
