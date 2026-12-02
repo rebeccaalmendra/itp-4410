@@ -10,7 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from . import config, dashboard, data_sources
-from .approval import FileDecider, InteractiveDecider, run_approvals
+from .approval import ApprovalIncomplete, FileDecider, InteractiveDecider, run_approvals
 from .decision_log import DecisionLog
 from .execution import Executor
 from .risks import detect_risks
@@ -73,7 +73,13 @@ def main(argv: list[str] | None = None) -> int:
 
     # Step 9: human approval gate
     decide = FileDecider(args.decisions) if args.decisions else InteractiveDecider()
-    approved, outcomes = run_approvals(recs, decide, log)
+    try:
+        approved, outcomes = run_approvals(recs, decide, log)
+    except ApprovalIncomplete as e:
+        log.record("9 approval", "approval_incomplete", reason=str(e))
+        print(f"\nStopped: {e}. Every recommendation must be approved or rejected.")
+        print("Nothing was executed. Run the agent again to make the decisions.")
+        return 1
 
     # Steps 10-14: execute approved actions, update records
     executor = Executor(raw, out, args.as_of, log)

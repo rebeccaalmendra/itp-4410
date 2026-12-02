@@ -210,7 +210,7 @@ From the project folder:
 python3 -m inventory_agent
 ```
 
-The agent validates the data, writes the exception dashboard to `output/dashboard.md`, then asks you to approve, reject or skip each recommendation. When you reject one, it asks why. If you give a new quantity, it replans and asks again.
+The agent validates the data, writes the exception dashboard to `output/dashboard.md`, then asks you to approve or reject each recommendation. There is no skip: every recommendation needs a decision. When you reject one, you must give a reason, and if you also give a new quantity, the agent replans and asks again. If the session ends before every recommendation has a decision, the agent stops and executes nothing.
 
 Other ways to run it:
 

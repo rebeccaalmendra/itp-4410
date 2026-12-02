@@ -7,7 +7,9 @@ from pathlib import Path
 
 from inventory_agent import __main__ as cli
 from inventory_agent import config, data_sources
-from inventory_agent.approval import replan, run_approvals
+from unittest import mock
+
+from inventory_agent.approval import ApprovalIncomplete, InteractiveDecider, replan, run_approvals
 from inventory_agent.decision_log import DecisionLog
 from inventory_agent.execution import Executor, NotApprovedError
 from inventory_agent.risks import (
@@ -100,10 +102,26 @@ class GuardrailTest(unittest.TestCase):
         with self.assertRaises(NotApprovedError):
             self.executor.execute(self.rec("TEE-BLK-M"))
 
-    def test_nothing_runs_without_a_decision(self):
-        approved, outcomes = run_approvals(self.recs, lambda r: {"decision": "skip"}, self.log)
-        self.assertEqual(approved, [])
-        self.assertTrue(all(o["outcome"] == "Pending" for o in outcomes))
+    def test_skip_is_not_a_valid_decision(self):
+        with self.assertRaises(ApprovalIncomplete):
+            run_approvals(self.recs, lambda r: {"decision": "skip"}, self.log)
+
+    def test_rejection_requires_a_reason(self):
+        with self.assertRaises(ApprovalIncomplete):
+            run_approvals(self.recs, lambda r: {"decision": "reject", "reason": "  "}, self.log)
+
+    def test_interactive_prompt_reprompts_until_approve_or_reject(self):
+        answers = iter(["s", "skip", "", "r", "", "Too much stock", "abc", "120"])
+        with mock.patch("builtins.input", lambda _: next(answers)), mock.patch("builtins.print"):
+            decision = InteractiveDecider()(self.rec("TEE-BLK-M"))
+        self.assertEqual(decision, {"decision": "reject", "reason": "Too much stock", "new_quantity": 120})
+
+    def test_interactive_input_ending_stops_the_gate(self):
+        def no_more_input(_):
+            raise EOFError
+        with mock.patch("builtins.input", no_more_input), mock.patch("builtins.print"):
+            with self.assertRaises(ApprovalIncomplete):
+                InteractiveDecider()(self.rec("TEE-BLK-M"))
 
     def test_approved_order_with_matching_terms_creates_po(self):
         rec = self.rec("TEE-BLK-M")
@@ -161,7 +179,9 @@ class EndToEndTest(unittest.TestCase):
                 "REC-02": {"decision": "approve"},
                 "REC-03": {"decision": "reject", "reason": "Split into two orders", "new_quantity": 240},
                 "REC-03-R1": {"decision": "approve"},
+                "REC-04": {"decision": "approve"},
                 "REC-05": {"decision": "approve"},
+                "REC-06": {"decision": "reject", "reason": "Wait for spring sale"},
             }))
             self.assertEqual(cli.main(["--data", str(DATA), "--out", str(out), "--decisions", str(decisions)]), 0)
 
@@ -173,6 +193,18 @@ class EndToEndTest(unittest.TestCase):
             self.assertIn("PO-1043,DRS-RED-S,Atelier Line,10", pos)
             self.assertIn("SWT-CRM-M", (out / "escalations.csv").read_text())
             self.assertIn("Approval and execution results", (out / "dashboard.md").read_text())
+
+    def test_missing_decision_stops_cycle_and_executes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            decisions = Path(tmp) / "decisions.json"
+            decisions.write_text(json.dumps({"REC-01": {"decision": "approve"}}))
+            with mock.patch("builtins.print"):
+                code = cli.main(["--data", str(DATA), "--out", str(out), "--decisions", str(decisions)])
+            self.assertEqual(code, 1)
+            self.assertFalse((out / "purchase_orders.csv").exists())
+            self.assertFalse((out / "vendor_outbox").exists())
+            self.assertIn("approval_incomplete", (out / "decision_log.jsonl").read_text())
 
     def test_refuses_to_wipe_a_folder_it_did_not_create(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,7 +16,7 @@ These come from the README's Guardrails section and are hard requirements, not s
 
 - **Clean data only:** never act on a SKU while it has an unresolved Shopify ↔ NetSuite discrepancy. Unresolved discrepancies go to the human review queue.
 - **Tested metrics only:** inventory calculations (weeks of supply, reorder point, safety stock, reorder quantity, etc.) use predefined, unit-tested functions in the metrics engine. No ad-hoc math elsewhere, and no LLM-generated numbers.
-- **Human approval gate:** threshold changes, PO creation or modification, and purchases never auto-execute. They wait for an explicit human approval. A rejection records its reason and sends the agent back to replan.
+- **Human approval gate:** threshold changes, PO creation or modification, and purchases never auto-execute. They wait for an explicit human approval. Every recommendation must be approved or rejected, with no skip or "decide later" option. A rejection requires a reason and can send the agent back to replan. If any decision is missing, the cycle stops before anything executes.
 - **Vendor escalation:** if vendor terms don't match what was approved, or the vendor doesn't confirm, escalate to a human.
 - **Audit trail and decision log:** record every data issue, recommendation, approval, rejection and action, including who made it and when.
 

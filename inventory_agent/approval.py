@@ -10,7 +10,11 @@ Decisions come from either:
   {"REC-01": {"decision": "approve"},
    "REC-02": {"decision": "reject", "reason": "Budget freeze", "new_quantity": 200},
    "REC-02-R1": {"decision": "approve"}}
-  Any recommendation missing from the file stays pending and is not executed.
+  Every recommendation, including replanned ones, needs a decision in the file.
+
+There is no "skip": each recommendation must be approved or rejected. If a
+decision is missing (the file has no entry, or the terminal input ends), the
+gate raises ApprovalIncomplete and the cycle stops before anything executes.
 """
 
 from __future__ import annotations
@@ -27,12 +31,18 @@ from .risks import ACTION_LABELS, CANCEL_PO, CREATE_PO, REDUCE_PO, RISK_LABELS
 Decider = Callable[[Recommendation], dict]
 
 
+class ApprovalIncomplete(Exception):
+    """A recommendation did not get an approve or reject decision."""
+
+
 class FileDecider:
     def __init__(self, path: Path):
         self.decisions = json.loads(Path(path).read_text())
 
     def __call__(self, rec: Recommendation) -> dict:
-        return self.decisions.get(rec.rec_id, {"decision": "skip"})
+        if rec.rec_id not in self.decisions:
+            raise ApprovalIncomplete(f"The decisions file has no decision for {rec.rec_id}")
+        return self.decisions[rec.rec_id]
 
 
 class InteractiveDecider:
@@ -45,20 +55,31 @@ class InteractiveDecider:
         print(f"   Impact: ${rec.financial_impact:,.0f} {rec.impact_label}")
         print(f"   Why: {rec.rationale}")
         try:
-            choice = input("   [a]pprove, [r]eject, or [s]kip for now? ").strip().lower()
-            if choice.startswith("a"):
-                return {"decision": "approve"}
-            if choice.startswith("r"):
-                reason = input("   Reason for rejecting: ").strip()
-                decision = {"decision": "reject", "reason": reason}
-                if rec.quantity is not None:
-                    q = input("   New quantity for the agent to replan with (Enter to drop): ").strip()
-                    if q:
+            while True:
+                choice = input("   [a]pprove or [r]eject? ").strip().lower()
+                if choice in ("a", "approve"):
+                    return {"decision": "approve"}
+                if choice in ("r", "reject"):
+                    break
+                print("   Please type a (approve) or r (reject).")
+
+            reason = ""
+            while not reason:
+                reason = input("   Reason for rejecting (required): ").strip()
+            decision = {"decision": "reject", "reason": reason}
+
+            if rec.quantity is not None:
+                while True:
+                    q = input("   New quantity for the agent to replan with (Enter to drop the action): ").strip()
+                    if not q:
+                        break
+                    if q.isdigit():
                         decision["new_quantity"] = int(q)
-                return decision
-        except (EOFError, ValueError):
-            pass
-        return {"decision": "skip"}
+                        break
+                    print("   Please enter a whole number, or press Enter.")
+            return decision
+        except EOFError:
+            raise ApprovalIncomplete(f"Input ended before {rec.rec_id} was approved or rejected") from None
 
 
 def replan(rec: Recommendation, new_quantity: int, reason: str) -> Recommendation | None:
@@ -91,14 +112,16 @@ def run_approvals(
     while queue:
         rec = queue.pop(0)
         d = decide(rec)
-        kind = d.get("decision", "skip")
+        kind = d.get("decision")
 
         if kind == "approve":
             rec.status = "approved"
             log.record("9 approval", "approved", rec.sku, rec_id=rec.rec_id)
             approved.append(rec)
         elif kind == "reject":
-            reason = (d.get("reason") or "").strip() or "no reason given"
+            reason = (d.get("reason") or "").strip()
+            if not reason:
+                raise ApprovalIncomplete(f"{rec.rec_id} was rejected without a reason")
             rec.status = "rejected"
             log.record("9a approval", "rejected", rec.sku, rec_id=rec.rec_id, reason=reason)
             new_q = d.get("new_quantity")
@@ -121,9 +144,9 @@ def run_approvals(
             else:
                 outcomes.append(_outcome(rec, "Rejected", reason))
         else:
-            rec.status = "pending"
-            log.record("9 approval", "left_pending", rec.sku, rec_id=rec.rec_id)
-            outcomes.append(_outcome(rec, "Pending", "No decision yet; not executed"))
+            raise ApprovalIncomplete(
+                f"{rec.rec_id}: decision must be 'approve' or 'reject', got {kind!r}"
+            )
 
     return approved, outcomes
 
