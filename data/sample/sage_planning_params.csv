@@ -1,0 +1,9 @@
+sku,lead_time_days,safety_stock,reorder_point,max_inventory,case_pack
+TEE-BLK-M,21,60,260,520,12
+TEE-WHT-M,21,40,160,400,12
+DRS-RED-S,30,10,40,150,10
+JKT-DEN-L,35,25,90,200,6
+PNT-BLK-30,28,15,55,120,12
+SCF-GRY-OS,21,10,30,80,10
+HAT-BEI-OS,21,10,30,120,12
+SWT-CRM-M,28,30,100,250,10

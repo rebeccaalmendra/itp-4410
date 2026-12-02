@@ -34,16 +34,31 @@ When writing code that touches real systems, default to read-only or sandbox/tes
 - `AGENTS.md`: this file
 - `docs/future-process-map.pdf`: future-state process map (the source for the README's process table and flow)
 - `docs/architecture-diagram.pdf`: architecture diagram with guardrails (the source for the README's architecture section)
-
-<!-- TODO: Add folders here as code is added, e.g. `src/` for the agent, `tests/` for metrics tests, `data/` for sample CSVs. -->
+- `inventory_agent/`: the prototype, one module per process step or architecture layer:
+  - `data_sources.py`: step 1, retrieve (CSV now; Shopify/NetSuite/Sage APIs later)
+  - `validation.py`: steps 2–3, reconcile Shopify ↔ NetSuite, human review queue, consolidate
+  - `metrics.py`: inventory metrics engine (the only place inventory math may live)
+  - `risks.py`: steps 4–7, compare to thresholds, classify, prioritize, recommend
+  - `dashboard.py`: step 8, Markdown exception dashboard
+  - `approval.py`: step 9, human approval gate, rejection reasons, replanning
+  - `execution.py`: steps 10–14, vendor terms check, vendor contact, PO create/modify, record updates
+  - `decision_log.py`: JSON Lines decision log
+  - `config.py`: thresholds and settings
+  - `__main__.py`: command-line entry point
+- `data/sample/`: made-up input data. Every SKU is built to exercise a specific path (see the README table); keep those scenarios intact or update the tests and README with them.
+- `tests/`: `test_metrics.py` (every metric) and `test_agent.py` (validation, risk detection, guardrails, end to end)
+- `output/`: run results, recreated every run and ignored by Git
 
 ## Setup and commands
 
-<!-- TODO: Add the exact commands once a language/tooling is chosen, e.g.
-- Install: `pip install -r requirements.txt`
-- Run: `python -m agent`
-- Test: `pytest`
--->
+Python 3.10+ standard library only. There are no dependencies to install, so don't add any without a clear reason.
+
+- Run interactively: `python3 -m inventory_agent`
+- Dashboard only: `python3 -m inventory_agent --report-only`
+- Scripted demo: `python3 -m inventory_agent --decisions data/sample/demo_decisions.json`
+- Test: `python3 -m unittest`
+
+Run the tests before every commit. Any new metric gets a test in `tests/test_metrics.py`, and any new guardrail or action gets a test in `tests/test_agent.py`.
 
 ## Conventions
 

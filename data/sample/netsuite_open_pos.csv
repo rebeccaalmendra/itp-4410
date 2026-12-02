@@ -1,0 +1,4 @@
+po_number,sku,vendor,qty,unit_cost,order_date,expected_date,status
+PO-1038,JKT-DEN-L,Indigo Works,120,35.00,2026-10-20,2026-11-24,open
+PO-1041,TEE-WHT-M,Coastal Knits,100,12.00,2026-11-12,2026-12-10,open
+PO-1043,DRS-RED-S,Atelier Line,120,46.00,2026-11-15,2026-12-20,open

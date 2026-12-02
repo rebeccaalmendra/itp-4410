@@ -200,9 +200,61 @@ flowchart LR
 
 ---
 
+## Running the Prototype
+
+The prototype in `inventory_agent/` runs the whole future-state process on made-up sample data. It needs Python 3.10 or newer and nothing else.
+
+From the project folder:
+
+```bash
+python3 -m inventory_agent
+```
+
+The agent validates the data, writes the exception dashboard to `output/dashboard.md`, then asks you to approve, reject or skip each recommendation. When you reject one, it asks why. If you give a new quantity, it replans and asks again.
+
+Other ways to run it:
+
+| Command | What it does |
+|---|---|
+| `python3 -m inventory_agent --report-only` | Stops after the dashboard: no approvals, nothing executed |
+| `python3 -m inventory_agent --decisions data/sample/demo_decisions.json` | Runs a full demo cycle with pre-written approval decisions |
+| `python3 -m unittest` | Runs the tests for the metrics and every guardrail |
+
+### What the sample data shows
+
+| SKU | Scenario | What the agent does |
+|---|---|---|
+| SWT-CRM-M | Fast seller, low stock | Recommends a PO. On approval, the vendor's price doesn't match, so it **escalates to a human** |
+| TEE-BLK-M | Fast seller, low stock | Recommends a PO. On approval, the vendor confirms and the **PO is created** |
+| DRS-RED-S | Slow seller with stock on order | Recommends **reducing the open PO** |
+| HAT-BEI-OS | Overstocked, nothing on order | Recommends **holding reorders** and a markdown review |
+| JKT-DEN-L | Vendor PO is a week overdue | **Drafts a vendor follow-up** and estimates the stockout impact |
+| PNT-BLK-30 | Shopify and NetSuite disagree for a known reason | **Resolves the discrepancy itself**, then recommends a PO. The vendor doesn't confirm, so it escalates |
+| SCF-GRY-OS | Shopify and NetSuite disagree for no clear reason | **Blocks the SKU** and sends it to the human review queue |
+| TEE-WHT-M | Healthy | No action |
+
+### Output files (in `output/`, replaced on every run)
+
+| File | Contents |
+|---|---|
+| `dashboard.md` | Prioritized exceptions with financial impact, data validation results, inventory health and approval outcomes |
+| `decision_log.jsonl` | Every data issue, recommendation, approval, rejection and action, with timestamps |
+| `purchase_orders.csv` | PO records after this cycle's changes (stands in for NetSuite) |
+| `escalations.csv` | Actions handed to a human, with the reason |
+| `human_review_queue.csv` | SKUs blocked by unresolved data discrepancies |
+| `reorder_holds.csv` | SKUs with reorders on hold |
+| `vendor_outbox/` | Vendor messages the agent would send |
+
+**Prototype limits:** data comes from CSV files instead of live Shopify, NetSuite and Sage connections. Vendor emails are written to files, never sent, and vendor replies are simulated by the `simulated_confirms` column in `data/sample/vendor_terms.csv`.
+
+---
+
 ## Project Files
 
 | File | Description |
 |---|---|
+| `inventory_agent/` | The prototype agent, with one module per architecture layer |
+| `data/sample/` | Made-up Shopify, NetSuite, Sage and vendor data, plus a demo decisions file |
+| `tests/` | Tests for the metrics engine and the guardrails |
 | [`docs/future-process-map.pdf`](docs/future-process-map.pdf) | Future-state map with agent and human actions, tagged Read / Control / Do / Judge |
 | [`docs/architecture-diagram.pdf`](docs/architecture-diagram.pdf) | Architecture diagram: data sources, validation, reasoning core, approval gate, execution, outputs and guardrails |

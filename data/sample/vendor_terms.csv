@@ -1,0 +1,9 @@
+vendor,sku,unit_cost,moq,email,simulated_confirms
+Coastal Knits,TEE-BLK-M,12.00,120,orders@coastal-knits.example.com,yes
+Coastal Knits,TEE-WHT-M,12.00,120,orders@coastal-knits.example.com,yes
+Atelier Line,DRS-RED-S,46.00,30,po@atelier-line.example.com,yes
+Indigo Works,JKT-DEN-L,35.00,60,supply@indigo-works.example.com,yes
+Northfield Tailoring,PNT-BLK-30,22.00,48,orders@northfield.example.com,no
+Coastal Knits,SCF-GRY-OS,7.00,50,orders@coastal-knits.example.com,yes
+Coastal Knits,HAT-BEI-OS,9.00,100,orders@coastal-knits.example.com,yes
+Coastal Knits,SWT-CRM-M,34.00,100,orders@coastal-knits.example.com,yes

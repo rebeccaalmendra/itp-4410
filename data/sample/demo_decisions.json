@@ -1,0 +1,9 @@
+{
+  "REC-01": {"decision": "approve"},
+  "REC-02": {"decision": "approve"},
+  "REC-03": {"decision": "reject", "reason": "Budget cap this month: split into two orders", "new_quantity": 240},
+  "REC-03-R1": {"decision": "approve"},
+  "REC-04": {"decision": "approve"},
+  "REC-05": {"decision": "approve"},
+  "REC-06": {"decision": "approve"}
+}
