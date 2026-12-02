@@ -1,1 +1,208 @@
-# itp-4410
+# AI Inventory Planning Agent
+
+**Course:** ITP 4410 · **Team:** Tamar Boimann & Rebecca Almendra
+
+An AI agent that takes over the routine work of a Demand Planner / Inventory Analyst. It watches sales and inventory on its own, finds stockout and overstock risks, works out reorder quantities and writes the reports. The analyst only has to review the products that need attention.
+
+---
+
+## Main AI Opportunity
+
+> Automatically monitor sales and inventory, identify stockout and overstock risks, calculate reorder recommendations, and generate reports so the analyst only needs to review products requiring attention.
+
+| | Workflow |
+|---|---|
+| **Current** | Human searches for problems → Human analyzes → Human decides → Human acts |
+| **AI-assisted** | AI detects problems → AI analyzes and recommends → **Human approves** → AI prepares or executes authorized actions |
+
+The agent handles the repetitive **Read**, **Do**, and **Control** work. People keep the **Judge** calls that carry financial weight: approving purchases, changing thresholds and handling vendor exceptions.
+
+---
+
+## The Role Being Automated
+
+Reference posting: [Demand Planner / Inventory Analyst (Fashion), JLUXLABEL](https://www.linkedin.com/jobs/view/demand-planner-inventory-analyst-fashion-at-jluxlabel-4487558760/)
+
+Responsibilities the agent takes on:
+
+- Use **Sage Demand Planning** (or similar software) as the main planning platform, working with data integrated from **Shopify** and **NetSuite**.
+- Monitor SKU-level sales velocity, inventory levels, weeks of supply, sell-through, historical performance, seasonality and demand trends.
+- Identify strong-selling products that need replenishment, and set reorder quantities and timing.
+- Identify slow-moving and declining products, and prevent reorders that would create excess inventory.
+- Create, enter, maintain and track purchase orders, so approved reorders reach vendors accurately and on time.
+- Monitor production timing, lead times, expected delivery dates and PO status with vendors and internal teams.
+- Review inventory risks: potential stockouts, excess inventory, aged inventory and imbalanced stock positions.
+- Maintain forecasting assumptions, reorder parameters, lead times and other planning inputs in Sage.
+- Align inventory decisions with Operations, Merchandising/Product, Finance, E-commerce and leadership.
+- Report regularly on inventory health, replenishment opportunities, stock risks and underperforming SKUs.
+
+---
+
+## Inputs
+
+| Source | Data |
+|---|---|
+| **Shopify** | SKU-level sales data, SKU inventory data, SKU velocity |
+| **NetSuite** | Inventory availability, open purchase orders, fulfillment status (supplier lead times and delivery dates), financial performance data, customer buying frequency |
+| **Inventory Planning by Sage** | Weeks of supply, safety stock levels, reorder points, maximum inventory limits, other planning parameters |
+
+## Outputs
+
+1. **Prioritized inventory exception dashboard / report** with recommended actions and financial impact
+2. **Corrective actions** (reorder, reduce, delay, cancel, vendor follow-up)
+3. **Purchase orders** (created or modified)
+4. **Updated inventory and PO records**
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+    subgraph SRC["Data sources"]
+        S1["Shopify<br/>Sales · velocity"]
+        S2["NetSuite<br/>POs · lead times"]
+        S3["Sage IP<br/>Planning params"]
+    end
+
+    subgraph VAL["Data validation layer"]
+        R["Reconciliation<br/>Shopify ↔ NetSuite"]
+        HQ["Human review queue<br/>Needs human judgment"]
+        R -->|unresolved| HQ
+    end
+
+    subgraph CORE["Agent reasoning core"]
+        D["Risk detection<br/>Exception found?"] --> C["Classification<br/>Type + priority"] --> REC["Recommend<br/>Corrective action"]
+        M["Inventory metrics engine"]
+    end
+
+    G["Human approval gate<br/>Thresholds, PO changes, purchases"]
+
+    subgraph EXE["Execution layer"]
+        V["Vendor terms check<br/>Mismatch → human"] --> P["PO execution<br/>Create or modify POs"]
+    end
+
+    subgraph OUT["Outputs"]
+        O1["Exception dashboard"]
+        O2["Corrective actions"]
+        O3["Purchase orders"]
+        O4["Updated records"]
+    end
+
+    SRC --> VAL --> CORE --> G --> EXE --> OUT
+```
+
+| Layer | Owner | What it does |
+|---|---|---|
+| Data sources | Systems | Shopify, NetSuite and Sage feed SKU, PO and planning data |
+| Data validation | Agent, with human fallback | Reconciles records across systems and sends unresolvable discrepancies to a human review queue |
+| Reasoning core | Agent | Detects risk, classifies it, prioritizes it and recommends an action, using a metrics engine of predefined calculations |
+| Approval gate | **Human** | Approves or rejects threshold changes, PO changes and purchases |
+| Execution | Agent, with human escalation | Checks vendor terms, then creates or modifies POs |
+| Outputs | Systems | Dashboard, actions, POs, updated records |
+
+---
+
+## Future-State Process
+
+This section follows the future-state process map. Each step is tagged with its work type: **READ** (gather information), **DO** (carry out a task), **CONTROL** (check or validate) or **JUDGE** (make a decision). The owner is either 🤖 the AI agent or 👤 a human.
+
+| # | Step | Type | Owner | Pain point addressed |
+|---|---|---|---|---|
+| 1 | **Retrieve** SKU-level sales, inventory and PO data from Shopify and NetSuite | READ | 🤖 Agent | Manual, repetitive extraction and switching between platforms |
+| 2 | **Validate** SKU data across NetSuite and Shopify. *SKU / data inconsistency detected?* | CONTROL | 🤖 Agent | Inconsistencies need manual investigation |
+| 2a | ↳ *If yes:* investigate and resolve verifiable data discrepancies in the system | DO | 🤖 Agent | |
+| 2b | ↳ *Unresolved data discrepancies?* | JUDGE | 🤖 Agent | |
+| 2c | ↳ *If yes:* manual verification | CONTROL / READ | 👤 Human | |
+| 3 | **Consolidate** validated data in Sage | DO | 🤖 Agent | Repetitive consolidation work; integration delays affecting forecasts |
+| 4 | **Review** inventory availability, sales velocity, seasonality and weeks of supply in Sage | READ | 🤖 Agent | Hard to track positions across many SKUs and systems |
+| 5 | **Compare** current inventory against reorder points, safety stock and maximum inventory limits | JUDGE | 🤖 Agent | Thresholds go stale; SKUs move at different speeds |
+| 6 | *Inventory risk found?* If no, go to step 13 | JUDGE | 🤖 Agent | |
+| 7 | **Classify, identify and prioritize** the different inventory risks | JUDGE / DO | 🤖 Agent | Exceptions are hard to classify, and lower-priority ones get overlooked |
+| 7a | ↳ *Stockout risk:* calculate reorder quantities from inventory targets, incoming stock and supplier POs | JUDGE / DO | 🤖 Agent | |
+| 7b | ↳ *Excess inventory risk:* recommend reducing, delaying or cancelling orders | JUDGE / DO | 🤖 Agent | |
+| 7c | ↳ *Vendor delay:* draft a vendor follow-up and estimate the stockout impact | JUDGE / DO | 🤖 Agent | |
+| 8 | **Generate** a prioritized actions / recommendations dashboard with financial impact | DO | 🤖 Agent | Slow cross-functional review |
+| 9 | *Human approves action?* | CONTROL | 👤 Human | Communication and approvals slow down resolution |
+| 9a | ↳ *If no:* note the reason | DO | 👤 Human | |
+| 9b | ↳ Human input, then the agent replans actions and returns to step 8 | CONTROL → JUDGE | 👤 Human → 🤖 Agent | |
+| 10 | **Execute** the proposed action | DO | 🤖 Agent | |
+| 11 | **Contact the vendor** and request confirmation of the proposed action | LOOKUP / DO | 🤖 Agent | Manual emails and follow-ups take time |
+| 12 | *Confirmation received?* If no, escalate to a human | CONTROL | 🤖 Agent → 👤 Human | |
+| 13 | **Create or modify** the purchase order | DO | 🤖 Agent | |
+| 14 | **Update** inventory and PO records, then end the cycle | DO | 🤖 Agent | |
+
+### Future-State Flow
+
+```mermaid
+flowchart LR
+    A[Retrieve SKU sales,<br/>inventory, PO data] --> B[Validate SKU data<br/>across NetSuite & Shopify]
+    B --> B0{SKU / data<br/>inconsistency?}
+    B0 -- Yes --> B1[Resolve verifiable<br/>discrepancies] --> B2{Unresolved?}
+    B2 -- Yes --> B3[👤 Human manual<br/>verification] --> C
+    B2 -- No --> C
+    B0 -- No --> C[Consolidate validated<br/>data on Sage]
+    C --> D[Review availability, velocity,<br/>seasonality, weeks of supply]
+    D --> E[Compare against reorder points,<br/>safety stock, max limits]
+    E --> F{Inventory<br/>risk found?}
+    F -- No --> Z[Update inventory<br/>& PO records]
+    F -- Yes --> G[Classify, identify &<br/>prioritize risks]
+    G --> G1[Stockout → calculate<br/>replenishment qty]
+    G --> G2[Excess → reduce,<br/>delay, or cancel order]
+    G --> G3[Vendor delay → draft follow-up,<br/>estimate stockout impact]
+    G1 & G2 & G3 --> H[Prioritized actions dashboard<br/>with financial impact]
+    H --> I{👤 Human<br/>approves?}
+    I -- No --> I1[👤 Note reason &<br/>human input] --> I2[Agent replans<br/>actions] --> H
+    I -- Yes --> J[Execute proposed action]
+    J --> K[Contact vendor &<br/>request confirmation]
+    K --> L{Confirmed?}
+    L -- No --> L1[👤 Human escalation]
+    L -- Yes --> M[Create / modify PO]
+    M --> Z
+```
+
+---
+
+## Agent Decision Points
+
+1. **Data discrepancy check:** do Shopify and NetSuite disagree?
+2. **Unresolvable discrepancy check:** do any discrepancies remain that need human judgment?
+3. **Risk detection:** is there an inventory risk or exception?
+4. **Risk classification:** what kind of risk is it (stockout, excess inventory, vendor delay), and does it need investigation?
+5. **Corrective action:** which action fits this risk?
+6. **Human approval:** proposed actions go ahead only if a human approves them.
+7. **Vendor confirmation:** PO actions are executed according to what the vendor confirms.
+
+---
+
+## Guardrails
+
+| Guardrail | Rule |
+|---|---|
+| **Clean data only** | The agent cannot act on data with an unresolved inventory discrepancy |
+| **Tested metrics** | Inventory calculations use only predefined, testable metrics already set up in the system |
+| **Human approval** | Threshold changes, PO modifications and purchasing decisions all need human approval. Nothing is auto-executed |
+| **Vendor escalation** | Vendor terms that don't match what was approved go to a human |
+| **Audit trail** | Inventory and PO records are audited and show every change |
+| **Decision log** | The system records every data issue, recommendation, approval and action |
+
+---
+
+## Human-in-the-Loop Responsibilities
+
+| Human role | When |
+|---|---|
+| Manual data verification | The agent can't resolve a data discrepancy |
+| Approval of proposed actions | Every purchase, PO change and threshold change |
+| Feedback on rejected actions | The reason is recorded so the agent can replan |
+| Vendor escalation | The vendor doesn't confirm, or the terms don't match |
+| Cross-functional alignment | Operations, Merchandising, Finance and leadership review |
+
+---
+
+## Project Files
+
+| File | Description |
+|---|---|
+| [`docs/future-process-map.pdf`](docs/future-process-map.pdf) | Future-state map with agent and human actions, tagged Read / Control / Do / Judge |
+| [`docs/architecture-diagram.pdf`](docs/architecture-diagram.pdf) | Architecture diagram: data sources, validation, reasoning core, approval gate, execution, outputs and guardrails |
